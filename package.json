@@ -1,0 +1,47 @@
+{
+  "name": "@flo-thereal/interrail-mcp-server",
+  "version": "2.0.0",
+  "description": "MCP server for Interrail/Eurail timetable search, pass pricing, and reservation checks",
+  "type": "module",
+  "license": "MIT",
+  "author": "flo-thereal",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/flo-thereal/interrail-mcp-server.git"
+  },
+  "homepage": "https://github.com/flo-thereal/interrail-mcp-server#readme",
+  "bugs": {
+    "url": "https://github.com/flo-thereal/interrail-mcp-server/issues"
+  },
+  "bin": {
+    "interrail-mcp-server": "./dist/stdio-server.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "prepublishOnly": "npm run build",
+    "start": "node dist/stdio-server.js",
+    "lint": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "typescript": "~5.8.2"
+  },
+  "keywords": [
+    "mcp",
+    "interrail",
+    "eurail",
+    "trains",
+    "model-context-protocol"
+  ]
+}
