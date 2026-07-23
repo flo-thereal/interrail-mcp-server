@@ -23,6 +23,7 @@
   ],
   "scripts": {
     "build": "tsc",
+    "prepare": "npm run build",
     "prepublishOnly": "npm run build",
     "start": "node dist/stdio-server.js",
     "lint": "tsc --noEmit"
