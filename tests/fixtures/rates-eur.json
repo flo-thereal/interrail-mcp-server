@@ -1,0 +1,18 @@
+{
+  "result": "success",
+  "provider": "https://www.exchangerate-api.com",
+  "base_code": "EUR",
+  "time_last_update_utc": "Mon, 20 Jul 2026 00:02:14 +0000",
+  "rates": {
+    "EUR": 1,
+    "CZK": 25.12,
+    "HUF": 398.5,
+    "PLN": 4.28,
+    "SEK": 11.05,
+    "NOK": 11.72,
+    "DKK": 7.46,
+    "CHF": 0.94,
+    "GBP": 0.85,
+    "USD": 1.09
+  }
+}

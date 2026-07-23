@@ -1,0 +1,21 @@
+name: Live API probe
+
+# Weekly early-warning check against the real (unofficial) upstream APIs.
+# If this fails, the Eurail timetable API or the exchange-rate API changed
+# shape — the offline test suite will still be green, so watch these failures.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/probe-live-api.mjs

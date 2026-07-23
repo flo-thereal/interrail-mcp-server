@@ -57,6 +57,10 @@ export interface EurailJourney {
   legs: EurailLeg[];
 }
 
+export function isTrainLeg(leg: EurailLeg): boolean {
+  return leg.type === "TRAIN_TRAVEL";
+}
+
 async function fetchJson<T>(url: string): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);

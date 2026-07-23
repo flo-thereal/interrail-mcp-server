@@ -1,0 +1,39 @@
+[
+  {
+    "departure": "2026-07-15T06:25:00.000Z",
+    "arrival": "2026-07-15T09:15:00.000Z",
+    "price": 0,
+    "journeyReservationStatus": "REQUIRED",
+    "legs": [
+      {
+        "id": "leg-1",
+        "type": "TRAIN_TRAVEL",
+        "start": {
+          "station": "Paris Gare de l'Est",
+          "id": "8758600",
+          "dateTimeInISO": "2026-07-15T06:25:00.000Z",
+          "country": "FR",
+          "geocoordinates": { "lat": 48.8774, "lon": 2.3595 }
+        },
+        "end": {
+          "station": "Stuttgart Hbf",
+          "id": "8000098",
+          "dateTimeInISO": "2026-07-15T09:15:00.000Z",
+          "country": "DE",
+          "geocoordinates": { "lat": 48.7841, "lon": 9.1816 }
+        },
+        "transport": {
+          "type": "HIGH_SPEED_TRAIN",
+          "code": "TGV 9510",
+          "operatorName": "SNCF",
+          "direction": "München Hbf",
+          "trainNumber": "9510",
+          "trainType": "TGV"
+        },
+        "legReservationStatus": "REQUIRED",
+        "supplementRequired": true,
+        "duration": { "hours": 2, "minutes": 50 }
+      }
+    ]
+  }
+]

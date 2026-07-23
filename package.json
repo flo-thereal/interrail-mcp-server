@@ -1,6 +1,6 @@
 {
   "name": "@flo-thereal/interrail-mcp-server",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "MCP server for Interrail/Eurail timetable search, pass pricing, and reservation checks",
   "type": "module",
   "license": "MIT",
@@ -22,11 +22,15 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "tsc -p tsconfig.build.json",
     "prepare": "npm run build",
     "prepublishOnly": "npm run build",
     "start": "node dist/stdio-server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "probe": "node scripts/probe-live-api.mjs"
   },
   "engines": {
     "node": ">=20"
@@ -36,7 +40,9 @@
   },
   "devDependencies": {
     "@types/node": "^22.14.0",
-    "typescript": "~5.8.2"
+    "@vitest/coverage-v8": "^4.1.10",
+    "typescript": "~5.8.2",
+    "vitest": "^4.1.10"
   },
   "keywords": [
     "mcp",

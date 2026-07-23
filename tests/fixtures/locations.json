@@ -1,0 +1,23 @@
+[
+  {
+    "id": 8758600,
+    "station": "Paris Gare de l'Est",
+    "geocoordinates": { "lat": 48.8774, "lon": 2.3595 },
+    "trainStation": true,
+    "city": false
+  },
+  {
+    "id": 8748600,
+    "station": "Paris",
+    "geocoordinates": { "lat": 48.8566, "lon": 2.3522 },
+    "trainStation": false,
+    "city": true
+  },
+  {
+    "id": 8000098,
+    "station": "Stuttgart Hbf",
+    "geocoordinates": { "lat": 48.7841, "lon": 9.1816 },
+    "trainStation": true,
+    "city": false
+  }
+]

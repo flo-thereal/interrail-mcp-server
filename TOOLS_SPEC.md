@@ -29,6 +29,10 @@ Check if trains on a route require a supplement/reservation with an Interrail pa
       "type": "string",
       "description": "ISO datetime for departure, e.g. '2026-07-15T08:00:00'."
     },
+    "results": {
+      "type": "number",
+      "description": "Maximum number of journeys to analyze (default 3, max 5)."
+    },
     "passType": {
       "type": "string",
       "enum": ["continuous", "flexi"],
