@@ -1,0 +1,201 @@
+{
+  "variants": [
+    {
+      "passType": "Global Pass",
+      "title": "Interrail Global Pass Adult",
+      "age": "adult",
+      "description": "4 days within 1 month",
+      "sku": "30452000000111",
+      "validity": {
+        "period": { "days": 30, "display": "30 Days" },
+        "validityDescription": "4 days within 1 month",
+        "traveldays": { "days": 4, "display": "4 Days" }
+      },
+      "promotional": false,
+      "class": 1,
+      "price": { "EUR": 367, "USD": 426, "GBP": 323 }
+    },
+    {
+      "passType": "Global Pass",
+      "title": "Interrail Global Pass Adult",
+      "age": "adult",
+      "description": "4 days within 1 month",
+      "sku": "30452000000112",
+      "validity": {
+        "period": { "days": 30, "display": "30 Days" },
+        "validityDescription": "4 days within 1 month",
+        "traveldays": { "days": 4, "display": "4 Days" }
+      },
+      "promotional": false,
+      "class": 2,
+      "price": { "EUR": 283, "USD": 328, "GBP": 249 }
+    },
+    {
+      "passType": "Global Pass",
+      "title": "Interrail Global Pass Youth",
+      "age": "youth",
+      "description": "4 days within 1 month",
+      "sku": "30452000000212",
+      "validity": {
+        "period": { "days": 30, "display": "30 Days" },
+        "validityDescription": "4 days within 1 month",
+        "traveldays": { "days": 4, "display": "4 Days" }
+      },
+      "promotional": false,
+      "class": 2,
+      "price": { "EUR": 212, "USD": 246, "GBP": 187 }
+    },
+    {
+      "passType": "Global Pass",
+      "title": "Interrail Global Pass Senior",
+      "age": "senior",
+      "description": "4 days within 1 month",
+      "sku": "30452000000312",
+      "validity": {
+        "period": { "days": 30, "display": "30 Days" },
+        "validityDescription": "4 days within 1 month",
+        "traveldays": { "days": 4, "display": "4 Days" }
+      },
+      "promotional": false,
+      "class": 2,
+      "price": { "EUR": 255, "USD": 296, "GBP": 224 }
+    },
+    {
+      "passType": "Global Pass",
+      "title": "Interrail Global Pass Adult",
+      "age": "adult",
+      "description": "7 days within 1 month",
+      "sku": "30452000000113",
+      "validity": {
+        "period": { "days": 30, "display": "30 Days" },
+        "validityDescription": "7 days within 1 month",
+        "traveldays": { "days": 7, "display": "7 Days" }
+      },
+      "promotional": false,
+      "class": 1,
+      "price": { "EUR": 495, "USD": 574, "GBP": 435 }
+    },
+    {
+      "passType": "Global Pass",
+      "title": "Interrail Global Pass Adult",
+      "age": "adult",
+      "description": "7 days within 1 month",
+      "sku": "30452000000114",
+      "validity": {
+        "period": { "days": 30, "display": "30 Days" },
+        "validityDescription": "7 days within 1 month",
+        "traveldays": { "days": 7, "display": "7 Days" }
+      },
+      "promotional": false,
+      "class": 2,
+      "price": { "EUR": 381, "USD": 442, "GBP": 335 }
+    },
+    {
+      "passType": "Global Pass",
+      "title": "Interrail Global Pass Youth",
+      "age": "youth",
+      "description": "7 days within 1 month",
+      "sku": "30452000000214",
+      "validity": {
+        "period": { "days": 30, "display": "30 Days" },
+        "validityDescription": "7 days within 1 month",
+        "traveldays": { "days": 7, "display": "7 Days" }
+      },
+      "promotional": false,
+      "class": 2,
+      "price": { "EUR": 286, "USD": 332, "GBP": 252 }
+    },
+    {
+      "passType": "Global Pass",
+      "title": "Interrail Global Pass Senior",
+      "age": "senior",
+      "description": "7 days within 1 month",
+      "sku": "30452000000314",
+      "validity": {
+        "period": { "days": 30, "display": "30 Days" },
+        "validityDescription": "7 days within 1 month",
+        "traveldays": { "days": 7, "display": "7 Days" }
+      },
+      "promotional": false,
+      "class": 2,
+      "price": { "EUR": 343, "USD": 398, "GBP": 302 }
+    },
+    {
+      "passType": "Global Pass",
+      "title": "Interrail Global Pass Adult",
+      "age": "adult",
+      "description": "1 month",
+      "sku": "30452000000118",
+      "validity": {
+        "period": { "days": 30, "display": "30 Days" },
+        "validityDescription": "1 month",
+        "traveldays": { "days": 30, "display": "30 Days" }
+      },
+      "promotional": false,
+      "class": 2,
+      "price": { "EUR": 696, "USD": 807, "GBP": 612 }
+    },
+    {
+      "passType": "Global Pass",
+      "title": "Interrail Global Pass Youth",
+      "age": "youth",
+      "description": "1 month",
+      "sku": "30452000000218",
+      "validity": {
+        "period": { "days": 30, "display": "30 Days" },
+        "validityDescription": "1 month",
+        "traveldays": { "days": 30, "display": "30 Days" }
+      },
+      "promotional": false,
+      "class": 2,
+      "price": { "EUR": 522, "USD": 606, "GBP": 459 }
+    },
+    {
+      "passType": "Global Pass",
+      "title": "Interrail Global Pass Senior",
+      "age": "senior",
+      "description": "1 month",
+      "sku": "30452000000318",
+      "validity": {
+        "period": { "days": 30, "display": "30 Days" },
+        "validityDescription": "1 month",
+        "traveldays": { "days": 30, "display": "30 Days" }
+      },
+      "promotional": false,
+      "class": 2,
+      "price": { "EUR": 626, "USD": 726, "GBP": 551 }
+    },
+    {
+      "passType": "Global Pass",
+      "title": "Interrail Global Pass Child",
+      "age": "child",
+      "description": "7 days within 1 month",
+      "sku": "30452000000414",
+      "validity": {
+        "period": { "days": 30, "display": "30 Days" },
+        "validityDescription": "7 days within 1 month",
+        "traveldays": { "days": 7, "display": "7 Days" }
+      },
+      "promotional": false,
+      "class": 2,
+      "price": { "EUR": 0, "USD": 0, "GBP": 0 }
+    }
+  ],
+  "promoVariants": [
+    {
+      "passType": "Global Pass",
+      "title": "Interrail Global Pass Adult",
+      "age": "adult",
+      "description": "7 days within 1 month",
+      "sku": "30452000000114",
+      "validity": {
+        "period": { "days": 30, "display": "30 Days" },
+        "validityDescription": "7 days within 1 month",
+        "traveldays": { "days": 7, "display": "7 Days" }
+      },
+      "promotional": true,
+      "class": 2,
+      "price": { "EUR": 335, "USD": 389, "GBP": 295 }
+    }
+  ]
+}

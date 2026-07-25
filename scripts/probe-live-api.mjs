@@ -8,6 +8,7 @@
  */
 
 import { findTrips, searchStations } from "../dist/eurail-client.js";
+import { parsePricingPayload, PRICING_SETTINGS_URL } from "../dist/pricing.js";
 
 let failures = 0;
 
@@ -45,6 +46,10 @@ if (journeys.length === 0) {
     "journeys have legs and times",
     journeys.every((j) => Array.isArray(j.legs) && j.departure && j.arrival)
   );
+  check(
+    "journey price is a number or absent",
+    journeys.every((j) => j.price == null || typeof j.price === "number")
+  );
 }
 
 // 3. Exchange rate API
@@ -52,6 +57,49 @@ const res = await fetch("https://open.er-api.com/v6/latest/EUR");
 const data = await res.json();
 check("currency API responds successfully", data.result === "success");
 check("currency API returns numeric rates", typeof data.rates?.CZK === "number");
+
+// 4. Pass pricing endpoint (interrail.com Global Pass settings)
+const pricingRes = await fetch(PRICING_SETTINGS_URL, {
+  headers: { Accept: "application/json" },
+});
+check("pass pricing endpoint responds", pricingRes.ok, `status ${pricingRes.status}`);
+const pricingData = await pricingRes.json();
+let pricingEntries = [];
+let pricingError = "";
+try {
+  pricingEntries = parsePricingPayload(pricingData);
+} catch (err) {
+  pricingError = err.message;
+}
+check(
+  "pass pricing payload parses into variants",
+  pricingEntries.length > 0,
+  pricingError || `got ${pricingEntries.length}`
+);
+check(
+  "pricing covers all 60 paid traveler/class/pass combinations",
+  pricingEntries.length === 60 &&
+    ["adult", "youth", "senior"].every((a) => pricingEntries.some((e) => e.age === a)) &&
+    ["1st", "2nd"].every((c) => pricingEntries.some((e) => e.travelClass === c)) &&
+    [
+      "4-days-1-month",
+      "5-days-1-month",
+      "7-days-1-month",
+      "10-days-2-months",
+      "15-days-2-months",
+      "15-days-continuous",
+      "22-days-continuous",
+      "1-month-continuous",
+      "2-months-continuous",
+      "3-months-continuous",
+    ].every((passType) => pricingEntries.some((entry) => entry.passType === passType))
+);
+check(
+  "pricing variants have all advertised currencies",
+  ["EUR", "USD", "GBP", "AUD", "CAD", "CHF", "KRW"].every((currency) =>
+    pricingEntries.every((entry) => typeof entry.prices?.[currency] === "number")
+  )
+);
 
 if (failures > 0) {
   console.error(`\n${failures} live API check(s) failed`);

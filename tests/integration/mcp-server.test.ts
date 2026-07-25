@@ -4,18 +4,26 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { clearRatesCache } from "../../src/currency.js";
 import { createMcpServer } from "../../src/mcp-server.js";
-import { loadFixture, stubFetchRoutes } from "../helpers.js";
+import { clearPricingCache } from "../../src/pricing.js";
+import {
+  completePassPricingFixture,
+  loadFixture,
+  stubFetchRoutes,
+  TEST_PRICING_VALIDITY_CASES,
+} from "../helpers.js";
 
 const locations = loadFixture("locations.json");
 const tgvJourneys = loadFixture("timetable-tgv.json");
 const regionalJourneys = loadFixture("timetable-regional.json");
 const rates = loadFixture("rates-eur.json");
+const passPricing = completePassPricingFixture(loadFixture("pass-pricing-settings.json"));
 
 let server: Server;
 let client: Client;
 
 beforeEach(async () => {
   clearRatesCache();
+  clearPricingCache();
   server = createMcpServer();
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   client = new Client({ name: "test-client", version: "1.0.0" });
@@ -49,6 +57,7 @@ async function callTool(name: string, args: Record<string, any> = {}): Promise<T
 const isTimetable = (url: string) => url.includes("api.timetable.eurail.com/v2/timetable");
 const isLocations = (url: string) => url.includes("api.timetable.eurail.com/v2/locations");
 const isRates = (url: string) => url.includes("open.er-api.com");
+const isPricing = (url: string) => url.includes("pass_innovator.settings");
 
 describe("tools/list", () => {
   it("exposes exactly the five documented tools", async () => {
@@ -64,22 +73,53 @@ describe("tools/list", () => {
 });
 
 describe("get_pass_pricing", () => {
-  it("returns all passes for a youth traveler without any network calls", async () => {
-    const fetchMock = stubFetchRoutes([]);
+  it("returns live pass prices fetched from interrail.com", async () => {
+    const fetchMock = stubFetchRoutes([{ match: isPricing, data: passPricing }]);
     const { data, isError } = await callTool("get_pass_pricing", { age: 25 });
     expect(isError).toBe(false);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0][0])).toContain("pass_innovator.settings");
     expect(data.traveler).toEqual({ age: 25, category: "youth", class: "2nd" });
-    expect(data.passes).toHaveLength(8);
+    expect(data.passes.map((p: any) => p.type)).toEqual(
+      TEST_PRICING_VALIDITY_CASES.map(([, passType]) => passType)
+    );
+    expect(data.passes[2]).toEqual({ type: "7-days-1-month", price: 286, currency: "EUR" });
+    expect(data.notes.source).toBe("live (interrail.com)");
   });
 
-  it("returns a single pass with the correct price", async () => {
+  it("returns a single live pass price, flagged when promotional", async () => {
+    stubFetchRoutes([{ match: isPricing, data: passPricing }]);
     const { data } = await callTool("get_pass_pricing", {
       age: 30,
-      class: "1st",
+      class: "2nd",
       passType: "7-days-1-month",
     });
-    expect(data.pass).toEqual({ type: "7-days-1-month", price: 396, currency: "EUR" });
+    expect(data.pass).toEqual({
+      type: "7-days-1-month",
+      price: 335,
+      currency: "EUR",
+      promotional: true,
+    });
+  });
+
+  it("supports non-EUR currencies from the live data", async () => {
+    stubFetchRoutes([{ match: isPricing, data: passPricing }]);
+    const { data } = await callTool("get_pass_pricing", {
+      age: 25,
+      passType: "7-days-1-month",
+      currency: "GBP",
+    });
+    expect(data.pass).toEqual({ type: "7-days-1-month", price: 252, currency: "GBP" });
+  });
+
+  it("serves the labeled offline fallback when live pricing is unreachable", async () => {
+    stubFetchRoutes([]); // any fetch throws
+    const { data, isError } = await callTool("get_pass_pricing", { age: 25 });
+    expect(isError).toBe(false);
+    expect(data.passes).toHaveLength(8);
+    const sevenDay = data.passes.find((p: any) => p.type === "7-days-1-month");
+    expect(sevenDay).toEqual({ type: "7-days-1-month", price: 234, currency: "EUR" });
+    expect(data.notes.source).toContain("offline fallback");
   });
 });
 
@@ -142,6 +182,11 @@ describe("check_pass_validity", () => {
     const journey = data.journeys[0];
     expect(journey.passValid).toBe(true);
     expect(journey.totalReservationCost).toBe("€10–€20");
+    expect(journey.liveReservationFee).toEqual({
+      amount: 21,
+      currency: "EUR",
+      source: "live (Interrail reservation service)",
+    });
     expect(journey.legs[0]).toMatchObject({
       train: "TGV 9510",
       product: "nationalExpress",
@@ -159,6 +204,7 @@ describe("check_pass_validity", () => {
     });
     const journey = data.journeys[0];
     expect(journey.totalReservationCost).toBe("free");
+    expect(journey.liveReservationFee).toBeNull();
     expect(journey.legs).toHaveLength(2);
     expect(journey.legs.every((l: any) => l.reservation === "not_required")).toBe(true);
     expect(data.from).toBe("Stuttgart Hbf");

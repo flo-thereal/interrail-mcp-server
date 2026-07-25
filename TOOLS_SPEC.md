@@ -49,6 +49,7 @@ Check if trains on a route require a supplement/reservation with an Interrail pa
 2. For each journey leg, use `legReservationStatus` from the API when available, then fall back to the supplement table using train name (`transport.code`) and inferred product type.
 3. Look up reservation requirements from a hard-coded supplement table (see below).
 4. Calculate total estimated reservation cost per journey.
+5. When the timetable API returns a journey-level `price`, surface it as `liveReservationFee` — the exact reservation fee charged by Interrail's reservation service (only present for journeys bookable through it, e.g. TGV, Eurostar, international ICE; `null` otherwise).
 
 ### Supplement Table
 
@@ -123,6 +124,11 @@ Reservations are determined by train type + country. Use `line.product` as prima
         }
       ],
       "totalReservationCost": "€10–€20",
+      "liveReservationFee": {
+        "amount": 21,
+        "currency": "EUR",
+        "source": "live (Interrail reservation service)"
+      },
       "passValid": true
     }
   ]
@@ -141,7 +147,10 @@ Reservations are determined by train type + country. Use `line.product` as prima
 
 ## Tool B: `get_pass_pricing`
 
-Calculate Interrail pass prices based on age, class, and duration.
+Look up Interrail Global Pass prices based on age, class, and duration. Prices are fetched
+**live from interrail.com** — the same JSON endpoint the official Global Pass page uses —
+cached in memory for 24 hours, with a hardcoded offline fallback table when the endpoint
+is unreachable.
 
 ### Input Schema
 
@@ -163,7 +172,9 @@ Calculate Interrail pass prices based on age, class, and duration.
         "15-days-2-months",
         "15-days-continuous",
         "22-days-continuous",
-        "1-month-continuous"
+        "1-month-continuous",
+        "2-months-continuous",
+        "3-months-continuous"
       ],
       "description": "Specific pass type. Omit to get prices for all types."
     },
@@ -171,15 +182,63 @@ Calculate Interrail pass prices based on age, class, and duration.
       "type": "string",
       "enum": ["1st", "2nd"],
       "description": "Travel class. Default '2nd'."
+    },
+    "currency": {
+      "type": "string",
+      "enum": ["EUR", "USD", "GBP", "AUD", "CAD", "CHF", "KRW"],
+      "description": "Currency for prices. Default 'EUR'. Non-EUR currencies require live pricing; the offline fallback table only has EUR."
     }
   },
   "required": ["age"]
 }
 ```
 
-### Pricing Table (2026 Season, EUR)
+### Live Data Source
 
-Based on Interrail.eu official prices. Prices are approximate and should be updated annually.
+```
+GET https://www.interrail.com/content/interrail/en/interrail-passes/global-pass/jcr:content/root/container/pass_innovator.settings
+```
+
+Unauthenticated JSON used by the interrail.com Global Pass page itself. Relevant shape:
+
+- `variants[]`: one entry per (pass type × class × age group) with
+  - `age`: `adult` | `youth` | `senior` | `child` (child variants are skipped — children travel free)
+  - `class`: `1` | `2`
+  - `validity.validityDescription`: e.g. `"7 days within 1 month"` (flexi) or `"1 month"` (continuous)
+  - `price`: map of currency → amount (`EUR`, `USD`, `GBP`, `AUD`, `CAD`, `CHF`, `KRW`)
+  - `promotional`: boolean
+- `promoVariants[]`: same shape; populated during sales and **overrides** the matching regular variant (output flagged with `promotional: true`)
+
+Description → pass type mapping:
+
+| `validityDescription` | pass type key |
+|---|---|
+| `4 days within 1 month` | `4-days-1-month` |
+| `5 days within 1 month` | `5-days-1-month` |
+| `7 days within 1 month` | `7-days-1-month` |
+| `10 days within 2 months` | `10-days-2-months` |
+| `15 days within 2 months` | `15-days-2-months` |
+| `15 days` | `15-days-continuous` |
+| `22 days` | `22-days-continuous` |
+| `1 month` | `1-month-continuous` |
+| `2 months` | `2-months-continuous` |
+| `3 months` | `3-months-continuous` |
+
+### Logic
+
+1. Determine age category: Youth (<28), Adult (28-59), Senior (60+).
+2. Fetch the live pricing payload (24h in-memory cache; 30s timeout).
+   - Require all 60 paid traveler/class/pass combinations; incomplete or malformed live data
+     falls back to the hardcoded 2026-season table and is labeled with
+     `source: "offline fallback (2026 season)"`.
+3. Pick the price for the requested `currency` (live mode only). Every returned pass must have
+   that currency; otherwise return `Unsupported currency`. The fallback is EUR-only and adds a
+   `currencyNote` when a non-EUR currency was requested.
+4. If `passType` is omitted, return all available options with prices.
+
+### Offline Fallback Table (2026 Season, EUR)
+
+Only used when live pricing is unreachable. Does not include the 2/3-month continuous passes.
 
 #### 2nd Class
 
@@ -207,52 +266,67 @@ Based on Interrail.eu official prices. Prices are approximate and should be upda
 | 22 days continuous | 596 | 477 | 507 |
 | 1 month continuous | 668 | 535 | 568 |
 
-### Logic
-
-1. Determine age category: Youth (<28), Adult (28-59), Senior (60+).
-2. Look up price from the table based on `passType`, `class`, and age category.
-3. If `passType` is omitted, return all 8 options with prices.
-
 ### Output Format
 
-**Single pass:**
+**Single pass (live, promotional price active):**
 
 ```json
 {
-  "traveler": { "age": 25, "category": "youth", "class": "2nd" },
+  "traveler": { "age": 30, "category": "adult", "class": "2nd" },
   "pass": {
-    "type": "7 days in 1 month",
-    "price": 234,
-    "currency": "EUR"
+    "type": "7-days-1-month",
+    "price": 335,
+    "currency": "EUR",
+    "promotional": true
+  },
+  "notes": {
+    "childrenUnder12": "Children under 12 travel free with an adult pass holder.",
+    "lastUpdated": "2026-07-24T10:15:00.000Z",
+    "source": "live (interrail.com)"
   }
 }
 ```
 
-**All passes (passType omitted):**
+**All passes (passType omitted), offline fallback active:**
 
 ```json
 {
   "traveler": { "age": 25, "category": "youth", "class": "2nd" },
   "passes": [
-    { "type": "4 days in 1 month", "price": 169, "currency": "EUR" },
-    { "type": "5 days in 1 month", "price": 197, "currency": "EUR" },
-    { "type": "7 days in 1 month", "price": 234, "currency": "EUR" },
-    { "type": "10 days in 2 months", "price": 290, "currency": "EUR" },
-    { "type": "15 days in 2 months", "price": 344, "currency": "EUR" },
-    { "type": "15 days continuous", "price": 310, "currency": "EUR" },
-    { "type": "22 days continuous", "price": 352, "currency": "EUR" },
-    { "type": "1 month continuous", "price": 395, "currency": "EUR" }
+    { "type": "4-days-1-month", "price": 169, "currency": "EUR" },
+    { "type": "5-days-1-month", "price": 197, "currency": "EUR" },
+    { "type": "7-days-1-month", "price": 234, "currency": "EUR" },
+    { "type": "10-days-2-months", "price": 290, "currency": "EUR" },
+    { "type": "15-days-2-months", "price": 344, "currency": "EUR" },
+    { "type": "15-days-continuous", "price": 310, "currency": "EUR" },
+    { "type": "22-days-continuous", "price": 352, "currency": "EUR" },
+    { "type": "1-month-continuous", "price": 395, "currency": "EUR" }
   ],
-  "note": "Youth discount (under 28) applied. Prices are for 2nd class. Children under 12 travel free with an adult pass holder."
+  "notes": {
+    "childrenUnder12": "Children under 12 travel free with an adult pass holder.",
+    "flexi": "'X days in Y months' passes allow travel on any X days within a Y-month window.",
+    "continuous": "Continuous passes allow unlimited travel every day for the duration.",
+    "lastUpdated": "2026 season pricing",
+    "source": "offline fallback (2026 season)",
+    "currencyNote": "Requested currency GBP is unavailable in offline fallback — showing EUR."
+  }
 }
 ```
 
 ### Implementation Notes
 
-- Store pricing as a nested object: `PRICING[class][passType][ageCategory] = price`.
-- Add a `childrenNote` field: "Children under 12 travel free with an adult pass holder."
-- Add a `lastUpdated` field so users know when prices were last verified.
-- Consider adding a `pricePerDay` computed field for comparison.
+- `fetchLivePricing()` in `src/pricing.ts` fetches and parses the settings payload; results are
+  cached in memory for 24h (`clearPricingCache()` test hook mirrors `clearRatesCache()`).
+- `parsePricingPayload()` maps variants to `PricingEntry[]` keyed by
+  `class|passType|age`, requires the complete 60-entry paid-pass matrix, and then applies promo
+  variants so they override regular prices.
+- `notes.source` is `"live (interrail.com)"` or `"offline fallback (2026 season)"` — always
+  surface it to users so stale data is never presented as current.
+- `notes.lastUpdated` is the ISO fetch time in live mode, or the fallback season string.
+- Unknown pass types / classes / currencies throw `Invalid pass type: X`,
+  `Invalid class: X`, `Unsupported currency: X` respectively.
+- The weekly live-API probe (`scripts/probe-live-api.mjs`) checks the settings endpoint's
+  shape so upstream changes fail loudly in CI.
 
 ---
 

@@ -70,7 +70,8 @@ const TOOLS = [
     description:
       "Check if a train journey is covered by an Interrail pass and whether seat reservations are required. " +
       "Analyzes each leg of a journey to determine if a reservation is mandatory, optional, or not required, " +
-      "and estimates total reservation costs. Use search_stations to get station IDs, then pass fromId and toId.",
+      "and estimates total reservation costs. When the journey is bookable via Interrail's reservation service, " +
+      "the exact live fee is included as liveReservationFee. Use search_stations to get station IDs, then pass fromId and toId.",
     inputSchema: {
       type: "object",
       properties: {
@@ -102,8 +103,9 @@ const TOOLS = [
   {
     name: "get_pass_pricing",
     description:
-      "Calculate Interrail pass prices based on traveler age, travel class, and pass type. " +
-      "Returns prices in EUR for all pass durations (4 to 30 days, continuous and flexi). " +
+      "Look up Interrail Global Pass prices based on traveler age, travel class, and pass type. " +
+      "Prices are fetched live from interrail.com (cached 24h) with an offline fallback table. " +
+      "Covers all pass durations (4 days to 3 months, continuous and flexi). " +
       "Youth discount (under 28) and senior discount (60+) are applied automatically.",
     inputSchema: {
       type: "object",
@@ -123,6 +125,8 @@ const TOOLS = [
             "15-days-continuous",
             "22-days-continuous",
             "1-month-continuous",
+            "2-months-continuous",
+            "3-months-continuous",
           ],
           description: "Specific pass type. Omit to get prices for all available types.",
         },
@@ -130,6 +134,11 @@ const TOOLS = [
           type: "string",
           enum: ["1st", "2nd"],
           description: "Travel class (default '2nd').",
+        },
+        currency: {
+          type: "string",
+          enum: ["EUR", "USD", "GBP", "AUD", "CAD", "CHF", "KRW"],
+          description: "Currency for prices (default 'EUR'). Non-EUR currencies require live pricing; the offline fallback table only has EUR.",
         },
       },
       required: ["age"],
@@ -277,6 +286,14 @@ export function createMcpServer() {
               arrival: formatDate(journey.arrival),
               legs,
               totalReservationCost: totalCost,
+              liveReservationFee:
+                typeof journey.price === "number" && journey.price > 0
+                  ? {
+                      amount: journey.price,
+                      currency: "EUR",
+                      source: "live (Interrail reservation service)",
+                    }
+                  : null,
               passValid: true,
               journeyReservationStatus: journey.journeyReservationStatus ?? null,
             };
@@ -306,10 +323,11 @@ export function createMcpServer() {
         }
 
         case "get_pass_pricing": {
-          const result = getPassPricing(
+          const result = await getPassPricing(
             args.age as number,
             (args.class as string) || "2nd",
-            args.passType as string | undefined
+            args.passType as string | undefined,
+            (args.currency as string) || "EUR"
           );
           return {
             content: [

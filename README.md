@@ -12,10 +12,10 @@ An [MCP](https://modelcontextprotocol.io/) server for planning Interrail/Eurail 
 ## Features
 
 - **Live timetable search** across Europe via the official Interrail timetable backend
-- **Reservation intelligence** — knows which trains (TGV, Eurostar, Nightjet, Frecciarossa, ...) need seat reservations with an Interrail pass and what they cost
-- **Pass pricing** for all 2026-season pass types, with youth/senior discounts
+- **Reservation intelligence** — knows which trains (TGV, Eurostar, Nightjet, Frecciarossa, ...) need seat reservations with an Interrail pass and what they cost, with exact live fees when bookable via Interrail's reservation service
+- **Live pass pricing** — Global Pass prices pulled straight from interrail.com (24h cache, labeled offline fallback), with youth/senior discounts, promo prices during sales, and 7 currencies
 - **Currency conversion** for 14+ European currencies with live rates and 1-hour caching
-- **Robust by design** — 30s timeouts with friendly errors, fully tested offline (89 tests, ~99% line coverage), plus a weekly live-API probe in CI
+- **Robust by design** — 30s timeouts with friendly errors, fully tested offline (102 tests, ~99% line coverage), plus a weekly live-API probe in CI
 
 ## Tools
 
@@ -23,8 +23,8 @@ An [MCP](https://modelcontextprotocol.io/) server for planning Interrail/Eurail 
 |------|-------------|
 | `search_stations` | Search European stations and get UIC IDs |
 | `find_journeys` | Find train connections between two stations |
-| `check_pass_validity` | Check reservation requirements and estimated costs per leg |
-| `get_pass_pricing` | Look up Interrail pass prices by age and class |
+| `check_pass_validity` | Check reservation requirements and estimated costs per leg, with exact live fees when available |
+| `get_pass_pricing` | Look up live Interrail pass prices by age, class, and currency |
 | `convert_currency` | Convert amounts between European currencies |
 
 See [TOOLS_SPEC.md](TOOLS_SPEC.md) for detailed schemas and behavior.
@@ -135,7 +135,7 @@ src/
   eurail-client.ts   HTTP client for the Eurail timetable API
   formatting.ts      API response → tool output shaping
   reservations.ts    reservation/supplement rules per train type
-  pricing.ts         2026-season Interrail pass price table
+  pricing.ts         live pass pricing from interrail.com (24h cache) + offline fallback table
   currency.ts        exchange-rate fetching, caching, conversion
 tests/
   unit/              pure-logic tests (mocked fetch)

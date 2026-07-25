@@ -2,7 +2,7 @@
   {
     "departure": "2026-07-15T06:25:00.000Z",
     "arrival": "2026-07-15T09:15:00.000Z",
-    "price": 0,
+    "price": 21,
     "journeyReservationStatus": "REQUIRED",
     "legs": [
       {
