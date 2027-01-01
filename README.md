@@ -62,6 +62,10 @@ npm run probe     # asks the real services whether they still answer the same wa
 
 To release, raise the version in `package.json` and create a GitHub release with the same tag. GitHub Actions publishes it to npm.
 
+## Questions and bugs
+
+Open an [issue](https://github.com/flo-thereal/interrail-mcp-server/issues).
+
 ## License
 
 MIT
