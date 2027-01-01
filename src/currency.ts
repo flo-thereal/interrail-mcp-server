@@ -1,5 +1,6 @@
-// --- Currency conversion with 1-hour in-memory rate cache ---
-export const CURRENCY_COUNTRIES: Record<string, string> = {
+import { fetchJson } from "./http.js";
+
+const CURRENCY_COUNTRIES: Record<string, string> = {
   EUR: "Eurozone",
   CZK: "Czech Republic",
   HUF: "Hungary",
@@ -10,33 +11,36 @@ export const CURRENCY_COUNTRIES: Record<string, string> = {
   CHF: "Switzerland",
   GBP: "United Kingdom",
   RON: "Romania",
-  BGN: "Bulgaria",
   TRY: "Turkey",
   RSD: "Serbia",
   BAM: "Bosnia and Herzegovina",
 };
 
-const RATES_CACHE: Map<string, { data: any; expires: number }> = new Map();
-const RATES_TTL_MS = 3600000;
+interface Rates {
+  result: string;
+  rates: Record<string, number>;
+  time_last_update_utc?: string;
+}
+
+const RATES_TTL_MS = 60 * 60 * 1000;
+const ratesCache = new Map<string, { data: Rates; expires: number }>();
 
 /** Test hook: empty the in-memory exchange rate cache. */
 export function clearRatesCache(): void {
-  RATES_CACHE.clear();
+  ratesCache.clear();
 }
 
-export async function fetchRates(baseCurrency: string): Promise<any> {
-  const cached = RATES_CACHE.get(baseCurrency);
-  if (cached && cached.expires > Date.now()) {
-    return cached.data;
-  }
+async function fetchRates(baseCurrency: string): Promise<Rates> {
+  const cached = ratesCache.get(baseCurrency);
+  if (cached && cached.expires > Date.now()) return cached.data;
 
-  const url = `https://open.er-api.com/v6/latest/${baseCurrency}`;
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Exchange rate API returned ${response.status}`);
-  const data = (await response.json()) as any;
-  if (data.result !== "success") throw new Error("Failed to fetch exchange rates");
+  const data = (await fetchJson(
+    "The exchange rate service",
+    `https://open.er-api.com/v6/latest/${encodeURIComponent(baseCurrency)}`
+  )) as Rates;
+  if (data.result !== "success") throw new Error(`No exchange rates for ${baseCurrency}`);
 
-  RATES_CACHE.set(baseCurrency, { data, expires: Date.now() + RATES_TTL_MS });
+  ratesCache.set(baseCurrency, { data, expires: Date.now() + RATES_TTL_MS });
   return data;
 }
 
@@ -49,7 +53,7 @@ export async function convertCurrency(amount: number, from: string, to: string) 
   }
 
   const ratesData = await fetchRates(fromCur);
-  const rate = ratesData.rates[toCur] as number | undefined;
+  const rate = ratesData.rates[toCur];
   if (rate === undefined) throw new Error(`Unsupported currency: ${toCur}`);
 
   return {
@@ -59,6 +63,6 @@ export async function convertCurrency(amount: number, from: string, to: string) 
     rate,
     result: Math.round(amount * rate * 100) / 100,
     country: CURRENCY_COUNTRIES[toCur] ?? null,
-    lastUpdated: ratesData["time_last_update_utc"] ?? null,
+    lastUpdated: ratesData.time_last_update_utc ?? null,
   };
 }

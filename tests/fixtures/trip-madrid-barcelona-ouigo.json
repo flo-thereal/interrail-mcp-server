@@ -1,0 +1,33 @@
+[
+  {
+    "departure": "2027-03-02T08:49:00",
+    "arrival": "2027-03-02T12:16:00",
+    "journeyReservationStatus": "INVALID",
+    "legs": [
+      {
+        "type": "TRAIN_TRAVEL",
+        "start": {
+          "station": "Madrid-Puerta De Atocha",
+          "id": "7160000",
+          "dateTimeInISO": "2027-03-02T08:49:00",
+          "country": "Spain"
+        },
+        "end": {
+          "station": "Barcelona-Sants",
+          "id": "7171801",
+          "dateTimeInISO": "2027-03-02T12:16:00",
+          "country": "Spain"
+        },
+        "transport": {
+          "type": "OUIGO ESPAÑA",
+          "code": "OES 6491",
+          "operatorName": "OUIGO ESPAÑA S.A.U.",
+          "direction": "Barcelona-Sants (Spain)",
+          "trainNumber": "6491"
+        },
+        "legReservationStatus": "INVALID",
+        "supplementRequired": false
+      }
+    ]
+  }
+]

@@ -1,0 +1,111 @@
+[
+  {
+    "departure": "2027-03-02T08:05:00",
+    "arrival": "2027-03-02T11:16:00",
+    "journeyReservationStatus": "OPTIONAL",
+    "legs": [
+      {
+        "type": "TRAIN_TRAVEL",
+        "start": {
+          "station": "Zuerich Hb",
+          "id": "8503000",
+          "dateTimeInISO": "2027-03-02T08:05:00",
+          "country": "Switzerland"
+        },
+        "end": {
+          "station": "Arth-Goldau",
+          "id": "8505004",
+          "dateTimeInISO": "2027-03-02T08:45:00",
+          "country": "Switzerland"
+        },
+        "transport": {
+          "type": "TRN",
+          "code": "TRN 2413",
+          "operatorName": "SOB-sob",
+          "direction": "Locarno (Switzerland)",
+          "trainNumber": "2413"
+        },
+        "legReservationStatus": "NO_RESERVATION",
+        "supplementRequired": false
+      },
+      {
+        "type": "PLATFORM_CHANGE",
+        "start": {
+          "station": "Arth-Goldau",
+          "id": "8505004",
+          "dateTimeInISO": "2027-03-02T08:45:00",
+          "country": "Switzerland"
+        },
+        "end": {
+          "station": "Arth-Goldau",
+          "id": "8505004",
+          "dateTimeInISO": "2027-03-02T08:49:00",
+          "country": "Switzerland"
+        }
+      },
+      {
+        "type": "TRAIN_TRAVEL",
+        "start": {
+          "station": "Arth-Goldau",
+          "id": "8505004",
+          "dateTimeInISO": "2027-03-02T08:49:00",
+          "country": "Switzerland"
+        },
+        "end": {
+          "station": "Lugano",
+          "id": "8505300",
+          "dateTimeInISO": "2027-03-02T09:58:00",
+          "country": "Switzerland"
+        },
+        "transport": {
+          "type": "Intercity",
+          "code": "IC 663",
+          "operatorName": "Swiss Federal Railways-Passenger subsidiary",
+          "direction": "Lugano (Switzerland)",
+          "trainNumber": "663"
+        },
+        "legReservationStatus": "OPTIONAL",
+        "supplementRequired": false
+      },
+      {
+        "type": "PLATFORM_CHANGE",
+        "start": {
+          "station": "Lugano",
+          "id": "8505300",
+          "dateTimeInISO": "2027-03-02T09:58:00",
+          "country": "Switzerland"
+        },
+        "end": {
+          "station": "Lugano",
+          "id": "8505300",
+          "dateTimeInISO": "2027-03-02T10:02:00",
+          "country": "Switzerland"
+        }
+      },
+      {
+        "type": "TRAIN_TRAVEL",
+        "start": {
+          "station": "Lugano",
+          "id": "8505300",
+          "dateTimeInISO": "2027-03-02T10:02:00",
+          "country": "Switzerland"
+        },
+        "end": {
+          "station": "Milano Centrale",
+          "id": "8301700",
+          "dateTimeInISO": "2027-03-02T11:16:00",
+          "country": "Italy"
+        },
+        "transport": {
+          "type": "Regional-Express",
+          "code": "RE 25515",
+          "operatorName": "Swiss Federal Railways-Passenger subsidiary",
+          "direction": "Milano Centrale (Italy)",
+          "trainNumber": "25515"
+        },
+        "legReservationStatus": "NO_RESERVATION",
+        "supplementRequired": false
+      }
+    ]
+  }
+]

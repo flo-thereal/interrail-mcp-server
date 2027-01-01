@@ -86,14 +86,14 @@ describe("convertCurrency", () => {
   it("throws when the rates API responds with an HTTP error", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => okJson({}, 503)));
     await expect(convertCurrency(10, "EUR", "CZK")).rejects.toThrow(
-      "Exchange rate API returned 503"
+      "The exchange rate service returned 503"
     );
   });
 
   it("throws when the rates API reports failure", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => okJson({ result: "error" })));
     await expect(convertCurrency(10, "EUR", "CZK")).rejects.toThrow(
-      "Failed to fetch exchange rates"
+      "No exchange rates for EUR"
     );
   });
 });

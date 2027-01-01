@@ -1,52 +1,62 @@
-import { isTrainLeg, type EurailJourney, type EurailLeg } from "./eurail-client.js";
-import { inferProduct } from "./reservations.js";
+import { isRide, type Journey, type Leg, type Stop } from "./eurail-client.js";
+import { checkLeg, isPassValid } from "./pass-check.js";
 
-export function formatDate(d: string | null | undefined): string | null {
-  if (!d) return null;
-  return new Date(d).toISOString();
+const TIMES_NOTE = "All times are local time at each station.";
+
+function place(stop: Stop | undefined) {
+  return stop ? { id: stop.id, name: stop.station, country: stop.country } : null;
 }
 
-export function formatEurailLeg(leg: EurailLeg): any {
-  if (!isTrainLeg(leg)) {
-    return {
-      type: leg.type === "PLATFORM_CHANGE" ? "transfer" : "other",
-      legType: leg.type,
-      origin: leg.start ? { id: leg.start.id, name: leg.start.station } : null,
-      destination: leg.end ? { id: leg.end.id, name: leg.end.station } : null,
-      departure: formatDate(leg.start?.dateTimeInISO),
-      arrival: formatDate(leg.end?.dateTimeInISO),
-    };
-  }
-
-  const lineName = leg.transport?.code || leg.transport?.type || "Unknown";
+function formatLeg(leg: Leg) {
+  const stops = {
+    from: place(leg.start),
+    to: place(leg.end),
+    departure: leg.start?.dateTimeInISO ?? null,
+    arrival: leg.end?.dateTimeInISO ?? null,
+  };
+  if (!isRide(leg)) return { type: "transfer", ...stops };
   return {
-    type: "transit",
-    tripId: leg.id ?? null,
-    line: {
-      name: lineName,
-      product: inferProduct(lineName, leg.transport?.type),
-      productName: leg.transport?.type ?? null,
-      operator: leg.transport?.operatorName ?? null,
-      trainNumber: leg.transport?.trainNumber ?? null,
-    },
+    type: "ride",
+    train: leg.transport?.code ?? null,
+    trainType: leg.transport?.type ?? null,
+    operator: leg.transport?.operatorName ?? null,
     direction: leg.transport?.direction ?? null,
-    origin: leg.start ? { id: leg.start.id, name: leg.start.station } : null,
-    destination: leg.end ? { id: leg.end.id, name: leg.end.station } : null,
-    departure: formatDate(leg.start?.dateTimeInISO),
-    arrival: formatDate(leg.end?.dateTimeInISO),
-    reservationStatus: leg.legReservationStatus ?? null,
-    supplementRequired: leg.supplementRequired ?? undefined,
+    ...stops,
+    ...checkLeg(leg),
   };
 }
 
-export function formatEurailJourney(j: EurailJourney): any {
-  const trainLegs = j.legs.filter(isTrainLeg);
+function formatJourney(journey: Journey) {
+  const rides = journey.legs.filter(isRide).length;
   return {
-    departure: formatDate(j.departure),
-    arrival: formatDate(j.arrival),
-    price: j.price ?? undefined,
-    reservationStatus: j.journeyReservationStatus ?? null,
-    legs: j.legs.map(formatEurailLeg),
-    transfers: Math.max(0, trainLegs.length - 1),
+    departure: journey.departure,
+    arrival: journey.arrival,
+    transfers: Math.max(0, rides - 1),
+    passValid: isPassValid(journey),
+    legs: journey.legs.map(formatLeg),
+  };
+}
+
+export function formatJourneys(journeys: Journey[]) {
+  return { times: TIMES_NOTE, journeys: journeys.map(formatJourney) };
+}
+
+/** The short version for the pass check: rides only, plus the reservation fee. */
+export function formatPassCheck(journeys: Journey[]) {
+  return {
+    times: TIMES_NOTE,
+    journeys: journeys.map((journey) => ({
+      departure: journey.departure,
+      arrival: journey.arrival,
+      passValid: isPassValid(journey),
+      reservationFee: journey.price ? { amount: journey.price, currency: "EUR" } : null,
+      rides: journey.legs.filter(isRide).map((leg) => ({
+        train: leg.transport?.code ?? null,
+        trainType: leg.transport?.type ?? null,
+        from: leg.start?.station ?? null,
+        to: leg.end?.station ?? null,
+        ...checkLeg(leg),
+      })),
+    })),
   };
 }

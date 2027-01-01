@@ -1,0 +1,34 @@
+[
+  {
+    "departure": "2027-03-02T09:00:00",
+    "arrival": "2027-03-02T10:56:00",
+    "price": 12,
+    "journeyReservationStatus": "REQUIRED",
+    "legs": [
+      {
+        "type": "TRAIN_TRAVEL",
+        "start": {
+          "station": "Paris Gare De Lyon",
+          "id": "8768600",
+          "dateTimeInISO": "2027-03-02T09:00:00",
+          "country": "France"
+        },
+        "end": {
+          "station": "Lyon Part Dieu",
+          "id": "8772319",
+          "dateTimeInISO": "2027-03-02T10:56:00",
+          "country": "France"
+        },
+        "transport": {
+          "type": "TGV INOUI",
+          "code": "TGV 6607",
+          "operatorName": "SNCF Voyageurs",
+          "direction": "Lyon Part Dieu (France)",
+          "trainNumber": "6607"
+        },
+        "legReservationStatus": "REQUIRED",
+        "supplementRequired": false
+      }
+    ]
+  }
+]

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { clearRatesCache } from "../../src/currency.js";
 import { createMcpServer } from "../../src/mcp-server.js";
 import { clearPricingCache } from "../../src/pricing.js";
@@ -13,12 +13,16 @@ import {
 } from "../helpers.js";
 
 const locations = loadFixture("locations.json");
-const tgvJourneys = loadFixture("timetable-tgv.json");
-const regionalJourneys = loadFixture("timetable-regional.json");
+// Recorded from the live timetable on 1 January 2027, cut down to the fields we use.
+const parisLyon = loadFixture("trip-paris-lyon.json");
+const zurichMilan = loadFixture("trip-zurich-milan.json");
+const ouigo = loadFixture("trip-madrid-barcelona-ouigo.json");
+const ave = loadFixture("trip-madrid-barcelona-ave.json");
+const viennaVenice = loadFixture("trip-vienna-venice.json");
 const rates = loadFixture("rates-eur.json");
 const passPricing = completePassPricingFixture(loadFixture("pass-pricing-settings.json"));
 
-let server: Server;
+let server: McpServer;
 let client: Client;
 
 beforeEach(async () => {
@@ -147,74 +151,82 @@ describe("search_stations", () => {
   });
 });
 
+const ROUTE = { fromId: "1111111", toId: "2222222" };
+
 describe("find_journeys", () => {
-  it("returns formatted journeys with reservation status", async () => {
-    stubFetchRoutes([{ match: isTimetable, data: tgvJourneys }]);
+  it("searches from the local time it was given and returns local times", async () => {
+    const fetchMock = stubFetchRoutes([{ match: isTimetable, data: parisLyon }]);
     const { data, isError } = await callTool("find_journeys", {
-      fromId: "8758600",
-      toId: "8000098",
-      departure: "2026-07-15T08:00:00",
+      ...ROUTE,
+      departure: "2027-03-02T08:00",
     });
     expect(isError).toBe(false);
-    expect(data.journeys).toHaveLength(1);
-    const journey = data.journeys[0];
-    expect(journey.transfers).toBe(0);
-    expect(journey.legs[0]).toMatchObject({
-      type: "transit",
-      line: { name: "TGV 9510", product: "nationalExpress" },
-      reservationStatus: "REQUIRED",
+    const asked = new URL(String(fetchMock.mock.calls[0][0])).searchParams.get("timestamp");
+    expect(asked).toBe("2027-03-02T08:00:00.000Z");
+    expect(data.journeys[0].departure).toBe("2027-03-02T09:00:00");
+    expect(data.journeys[0].legs[0]).toMatchObject({
+      train: "TGV 6607",
+      reservation: "required",
+      passCovered: true,
     });
+  });
+
+  it("explains a departure it can't read", async () => {
+    stubFetchRoutes([]);
+    const { text, isError } = await callTool("find_journeys", { ...ROUTE, departure: "tomorrow" });
+    expect(isError).toBe(true);
+    expect(text).toContain("Use a format like 2027-07-15T08:00");
   });
 });
 
 describe("check_pass_validity", () => {
-  it("flags a TGV journey as mandatory reservation with cost", async () => {
-    stubFetchRoutes([{ match: isTimetable, data: tgvJourneys }]);
-    const { data, isError } = await callTool("check_pass_validity", {
-      fromId: "8758600",
-      toId: "8000098",
-    });
-    expect(isError).toBe(false);
-    expect(data.from).toBe("Paris Gare de l'Est");
-    expect(data.to).toBe("Stuttgart Hbf");
-    expect(data.passType).toBe("flexi");
+  async function check(journeys: any) {
+    stubFetchRoutes([{ match: isTimetable, data: journeys }]);
+    const { data } = await callTool("check_pass_validity", ROUTE);
+    return data.journeys[0];
+  }
 
-    const journey = data.journeys[0];
+  it("TGV: valid, needs a reservation, with the fee", async () => {
+    const journey = await check(parisLyon);
     expect(journey.passValid).toBe(true);
-    expect(journey.totalReservationCost).toBe("€10–€20");
-    expect(journey.liveReservationFee).toEqual({
-      amount: 21,
-      currency: "EUR",
-      source: "live (Interrail reservation service)",
-    });
-    expect(journey.legs[0]).toMatchObject({
-      train: "TGV 9510",
-      product: "nationalExpress",
-      reservation: "mandatory",
-      reservationCost: "€10–€20",
-      timetableReservationStatus: "REQUIRED",
-    });
+    expect(journey.reservationFee).toEqual({ amount: 12, currency: "EUR" });
+    expect(journey.rides[0].reservation).toBe("required");
   });
 
-  it("reports regional journeys as free of reservation costs", async () => {
-    stubFetchRoutes([{ match: isTimetable, data: regionalJourneys }]);
-    const { data } = await callTool("check_pass_validity", {
-      fromId: "8000098",
-      toId: "8000107",
-    });
-    const journey = data.journeys[0];
-    expect(journey.totalReservationCost).toBe("free");
-    expect(journey.liveReservationFee).toBeNull();
-    expect(journey.legs).toHaveLength(2);
-    expect(journey.legs.every((l: any) => l.reservation === "not_required")).toBe(true);
-    expect(data.from).toBe("Stuttgart Hbf");
-    expect(data.to).toBe("Freiburg(Breisgau) Hbf");
+  it("Zurich to Milan with regional trains: valid without a reservation", async () => {
+    const journey = await check(zurichMilan);
+    expect(journey.passValid).toBe(true);
+    expect(journey.reservationFee).toBeNull();
+    expect(journey.rides.map((r: any) => r.reservation)).toEqual([
+      "not_required",
+      "optional",
+      "not_required",
+    ]);
   });
 
-  it("requires fromId and toId", async () => {
-    const { text, isError } = await callTool("check_pass_validity", { fromId: "8758600" });
+  it("Ouigo in Spain: the pass isn't valid", async () => {
+    const journey = await check(ouigo);
+    expect(journey.passValid).toBe(false);
+    expect(journey.rides[0]).toMatchObject({ passCovered: false });
+    expect(journey.rides[0].note).toContain("isn't valid");
+  });
+
+  it("AVE without details: says it doesn't know", async () => {
+    const journey = await check(ave);
+    expect(journey.passValid).toBeNull();
+    expect(journey.rides[0].reservation).toBe("unknown");
+  });
+
+  it("Vienna to Venice: mentions the supplement", async () => {
+    const journey = await check(viennaVenice);
+    expect(journey.passValid).toBe(true);
+    expect(journey.rides[0].note).toContain("supplement");
+  });
+
+  it("needs both stations", async () => {
+    const { text, isError } = await callTool("check_pass_validity", { fromId: "1111111" });
     expect(isError).toBe(true);
-    expect(text).toContain("fromId and toId are required");
+    expect(text).toContain("toId");
   });
 });
 
@@ -248,7 +260,7 @@ describe("error handling", () => {
   it("returns isError for unknown tools", async () => {
     const { text, isError } = await callTool("book_nightjet", {});
     expect(isError).toBe(true);
-    expect(text).toContain("Unknown tool: book_nightjet");
+    expect(text).toContain("book_nightjet");
   });
 
   it("returns isError with the upstream message when the timetable API fails", async () => {
@@ -270,7 +282,6 @@ describe("error handling", () => {
 
     const { text, isError } = await callTool("find_journeys", { fromId: "1", toId: "2" });
     expect(isError).toBe(true);
-    expect(text).toContain("Request timed out");
-    expect(text).toContain("Interrail timetable API is slow or unresponsive");
+    expect(text).toContain("timed out after 30s");
   });
 });

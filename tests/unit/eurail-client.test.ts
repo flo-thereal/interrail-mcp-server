@@ -3,7 +3,7 @@ import { findTrips, searchStations } from "../../src/eurail-client.js";
 import { loadFixture, okJson } from "../helpers.js";
 
 const locations = loadFixture("locations.json");
-const journeys = loadFixture("timetable-tgv.json");
+const journeys = loadFixture("trip-paris-lyon.json");
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -30,7 +30,7 @@ describe("searchStations", () => {
     expect(headers.Accept).toBe("application/json");
   });
 
-  it("maps raw locations to EurailStation objects", async () => {
+  it("maps raw locations to stations", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => okJson(locations)));
     const stations = await searchStations("Paris");
 
@@ -41,15 +41,20 @@ describe("searchStations", () => {
       lat: 48.8774,
       lng: 2.3595,
       trainStation: true,
-      city: false,
     });
-    expect(stations[1].city).toBe(true);
     expect(stations[1].trainStation).toBe(false);
   });
 
   it("respects the limit", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => okJson(locations)));
-    expect(await searchStations("Paris", 2)).toHaveLength(2);
+    expect(await searchStations("Paris", { limit: 2 })).toHaveLength(2);
+  });
+
+  it("filters before it cuts the list, so no station goes missing", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => okJson(locations)));
+    const stations = await searchStations("Paris", { limit: 2, stationsOnly: true });
+    expect(stations).toHaveLength(2);
+    expect(stations.every((s) => s.trainStation)).toBe(true);
   });
 
   it("returns [] for non-array responses", async () => {
@@ -67,7 +72,12 @@ describe("searchStations", () => {
 
   it("throws the HTTP status when there is no resultMessage", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => okJson({}, 503)));
-    await expect(searchStations("Paris")).rejects.toThrow("Eurail API returned 503");
+    await expect(searchStations("Paris")).rejects.toThrow("The Interrail timetable returned 503");
+  });
+
+  it("gives a hint when a station ID is wrong", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => okJson({}, 400)));
+    await expect(findTrips("1", "2")).rejects.toThrow("Check the IDs and the date");
   });
 
   it("converts aborts into a friendly timeout error", async () => {
@@ -86,7 +96,7 @@ describe("searchStations", () => {
 
     const promise = searchStations("Paris");
     const assertion = expect(promise).rejects.toThrow(
-      "Interrail timetable request timed out after 30s"
+      "The Interrail timetable timed out after 30s"
     );
     await vi.advanceTimersByTimeAsync(30_000);
     await assertion;
@@ -94,30 +104,22 @@ describe("searchStations", () => {
 });
 
 describe("findTrips", () => {
-  it("builds the timetable URL with defaults", async () => {
+  it("sends the departure as station time, without shifting it", async () => {
     const fetchMock = vi.fn(async () => okJson(journeys));
     vi.stubGlobal("fetch", fetchMock);
 
-    const when = new Date("2026-07-15T08:00:00.000Z");
-    const result = await findTrips("8758600", "8000098", { when });
+    await findTrips("8775858", "8772319", { departure: "2027-03-02T08:00:00", results: 4 });
 
-    expect(result).toHaveLength(1);
     const url = lastFetchUrl(fetchMock);
     expect(url.pathname).toBe("/v2/timetable");
-    expect(url.searchParams.get("origin")).toBe("8758600");
-    expect(url.searchParams.get("destination")).toBe("8000098");
-    expect(url.searchParams.get("tripsNumber")).toBe("3");
-    expect(url.searchParams.get("currency")).toBe("EUR");
-    expect(url.searchParams.get("lang")).toBe("en");
-    expect(url.searchParams.get("timestamp")).toBe(when.toISOString());
-  });
-
-  it("caps tripsNumber at 6", async () => {
-    const fetchMock = vi.fn(async () => okJson(journeys));
-    vi.stubGlobal("fetch", fetchMock);
-
-    await findTrips("1", "2", { results: 10 });
-    expect(lastFetchUrl(fetchMock).searchParams.get("tripsNumber")).toBe("6");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      origin: "8775858",
+      destination: "8772319",
+      tripsNumber: "4",
+      currency: "EUR",
+      timestamp: "2027-03-02T08:00:00.000Z",
+      lang: "en",
+    });
   });
 
   it("returns [] for non-array responses", async () => {

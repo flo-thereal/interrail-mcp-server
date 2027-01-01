@@ -1,120 +1,113 @@
-const BASE_URL = "https://api.timetable.eurail.com/v2";
-const TIMEOUT_MS = 30_000;
+import { fetchJson } from "./http.js";
+import { nowInEurope } from "./local-time.js";
+import { USER_AGENT } from "./version.js";
 
-const DEFAULT_HEADERS = {
+const BASE_URL = "https://api.timetable.eurail.com/v2";
+
+const HEADERS = {
   Accept: "application/json",
   Origin: "https://www.interrail.com",
   Referer: "https://www.interrail.com/en/plan-your-trip/interrail-timetable",
-  "User-Agent": "interrail-mcp-server/2.0.0",
+  "User-Agent": USER_AGENT,
 };
 
-export interface EurailStation {
+export interface Station {
   id: string;
   name: string;
   lat: number | null;
   lng: number | null;
   trainStation: boolean;
-  city: boolean;
 }
 
-export interface EurailTransport {
-  type?: string;
-  code?: string;
-  operatorName?: string;
-  direction?: string;
-  trainNumber?: string;
-  trainType?: string;
-}
-
-export interface EurailLeg {
+/** One end of a leg. `dateTimeInISO` is local station time without a time zone. */
+export interface Stop {
+  station?: string;
   id?: string;
+  dateTimeInISO?: string;
+  country?: string;
+}
+
+export interface Leg {
   type: string;
-  start?: {
-    station?: string;
-    id?: string;
-    dateTimeInISO?: string;
-    country?: string;
-    geocoordinates?: { lat: number; lon: number };
+  start?: Stop;
+  end?: Stop;
+  transport?: {
+    type?: string;
+    code?: string;
+    operatorName?: string;
+    direction?: string;
+    trainNumber?: string;
   };
-  end?: {
-    station?: string;
-    id?: string;
-    dateTimeInISO?: string;
-    country?: string;
-    geocoordinates?: { lat: number; lon: number };
-  };
-  transport?: EurailTransport;
   legReservationStatus?: string;
   supplementRequired?: boolean;
-  duration?: { hours: number; minutes: number };
 }
 
-export interface EurailJourney {
+export interface Journey {
   departure: string;
   arrival: string;
+  /** Reservation fee in EUR, only for trains that interrail.com can book. */
   price?: number;
   journeyReservationStatus?: string;
-  legs: EurailLeg[];
+  legs: Leg[];
 }
 
-export function isTrainLeg(leg: EurailLeg): boolean {
+interface RawStation {
+  id: string | number;
+  station: string;
+  trainStation?: boolean;
+  geocoordinates?: { lat?: number; lon?: number };
+}
+
+/** The timetable reports some errors inside a 200 response. */
+async function fetchList<T>(path: string): Promise<T[]> {
+  const data = await fetchJson("The Interrail timetable", `${BASE_URL}/${path}`, HEADERS);
+  if (Array.isArray(data)) return data as T[];
+  const { resultCode, resultMessage } = (data ?? {}) as {
+    resultCode?: number;
+    resultMessage?: string;
+  };
+  if (resultCode && resultCode >= 400) {
+    // The message can run on with internal details, the first line says enough.
+    throw new Error(resultMessage?.split("\n")[0] || `The Interrail timetable returned ${resultCode}`);
+  }
+  return [];
+}
+
+export function isRide(leg: Leg): boolean {
   return leg.type === "TRAIN_TRAVEL";
 }
 
-async function fetchJson<T>(url: string): Promise<T> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    const res = await fetch(url, { headers: DEFAULT_HEADERS, signal: controller.signal });
-    const data = (await res.json()) as T & { resultCode?: number; resultMessage?: string };
-    if (!res.ok || (data.resultCode && data.resultCode >= 400)) {
-      throw new Error(data.resultMessage || `Eurail API returned ${res.status}`);
-    }
-    return data;
-  } catch (err: any) {
-    if (err.name === "AbortError") {
-      throw new Error(`Interrail timetable request timed out after ${TIMEOUT_MS / 1000}s`);
-    }
-    throw err;
-  } finally {
-    clearTimeout(timer);
-  }
+export async function searchStations(
+  query: string,
+  { limit = 5, stationsOnly = false } = {}
+): Promise<Station[]> {
+  const raw = await fetchList<RawStation>(`locations?input=${encodeURIComponent(query)}`);
+  return raw
+    .filter((s) => !stationsOnly || s.trainStation)
+    .slice(0, limit)
+    .map((s) => ({
+      id: String(s.id),
+      name: s.station,
+      lat: s.geocoordinates?.lat ?? null,
+      lng: s.geocoordinates?.lon ?? null,
+      trainStation: !!s.trainStation,
+    }));
 }
 
-function parseStation(raw: any): EurailStation {
-  return {
-    id: String(raw.id),
-    name: raw.station,
-    lat: raw.geocoordinates?.lat ?? null,
-    lng: raw.geocoordinates?.lon ?? null,
-    trainStation: !!raw.trainStation,
-    city: !!raw.city,
-  };
-}
-
-export async function searchStations(query: string, limit = 8): Promise<EurailStation[]> {
-  const url = `${BASE_URL}/locations?input=${encodeURIComponent(query)}`;
-  const data = await fetchJson<any[]>(url);
-  if (!Array.isArray(data)) return [];
-  return data.slice(0, limit).map(parseStation);
-}
-
+/** `departure` is local station time, see local-time.ts. */
 export async function findTrips(
   originId: string,
   destinationId: string,
-  options: { when?: Date; results?: number; lang?: string } = {}
-): Promise<EurailJourney[]> {
-  const when = options.when ?? new Date();
+  { departure = nowInEurope(), results = 3 } = {}
+): Promise<Journey[]> {
   const params = new URLSearchParams({
     origin: originId,
     destination: destinationId,
-    tripsNumber: String(Math.min(options.results ?? 3, 6)),
+    tripsNumber: String(results),
     currency: "EUR",
-    timestamp: when.toISOString(),
-    lang: options.lang ?? "en",
+    // The API wants a "Z" here but reads the time as local station time.
+    timestamp: `${departure}.000Z`,
+    lang: "en",
   });
-  const url = `${BASE_URL}/timetable?${params}`;
-  const data = await fetchJson<EurailJourney[] | { resultCode: number; resultMessage: string }>(url);
-  if (!Array.isArray(data)) return [];
-  return data;
+  return fetchList<Journey>(`timetable?${params}`);
 }

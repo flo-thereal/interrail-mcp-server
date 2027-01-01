@@ -7,7 +7,8 @@
  * Exits non-zero if an upstream API is unreachable or changed shape.
  */
 
-import { findTrips, searchStations } from "../dist/eurail-client.js";
+import { findTrips, isRide, searchStations } from "../dist/eurail-client.js";
+import { checkLeg } from "../dist/pass-check.js";
 import { parsePricingPayload, PRICING_SETTINGS_URL } from "../dist/pricing.js";
 
 let failures = 0;
@@ -33,14 +34,11 @@ check(
 const from = stations.find((s) => s.trainStation) ?? stations[0];
 const toStations = await searchStations("Stuttgart");
 const to = toStations.find((s) => s.trainStation) ?? toStations[0];
-const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+const day = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-const journeys = await findTrips(from.id, to.id, { when: tomorrow, results: 3 });
-check("journey search returns an array", Array.isArray(journeys));
+const journeys = await findTrips(from.id, to.id, { departure: `${day}T08:00:00`, results: 3 });
 if (journeys.length === 0) {
-  console.warn(
-    `warn - no journeys ${from.name} -> ${to.name} for ${tomorrow.toISOString().slice(0, 10)} (may be legitimate)`
-  );
+  console.warn(`warn - no journeys ${from.name} -> ${to.name} on ${day} (may be legitimate)`);
 } else {
   check(
     "journeys have legs and times",
@@ -49,6 +47,18 @@ if (journeys.length === 0) {
   check(
     "journey price is a number or absent",
     journeys.every((j) => j.price == null || typeof j.price === "number")
+  );
+  check(
+    "times are local, without a time zone, and start from the time we asked for",
+    journeys.every((j) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(j.departure)) &&
+      journeys[0].departure >= `${day}T08:00`,
+    journeys[0].departure
+  );
+  const rides = journeys.flatMap((j) => j.legs.filter(isRide));
+  check(
+    "we know at least one reservation status",
+    rides.some((leg) => checkLeg(leg).reservation !== "unknown"),
+    rides.map((leg) => leg.legReservationStatus).join(", ")
   );
 }
 

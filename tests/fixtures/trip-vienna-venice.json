@@ -1,0 +1,33 @@
+[
+  {
+    "departure": "2027-03-02T08:53:00",
+    "arrival": "2027-03-02T16:03:00",
+    "journeyReservationStatus": "RECOMMENDED",
+    "legs": [
+      {
+        "type": "TRAIN_TRAVEL",
+        "start": {
+          "station": "Wien Hbf",
+          "id": "8101003",
+          "dateTimeInISO": "2027-03-02T08:53:00",
+          "country": "Austria"
+        },
+        "end": {
+          "station": "Venezia S. Lucia",
+          "id": "8302593",
+          "dateTimeInISO": "2027-03-02T16:03:00",
+          "country": "Italy"
+        },
+        "transport": {
+          "type": "Railjet Xpress",
+          "code": "RJX 133",
+          "operatorName": "ÖBB-Personenverkehr AG",
+          "direction": "Venezia S. Lucia (Italy)",
+          "trainNumber": "133"
+        },
+        "legReservationStatus": "RECOMMENDED",
+        "supplementRequired": true
+      }
+    ]
+  }
+]

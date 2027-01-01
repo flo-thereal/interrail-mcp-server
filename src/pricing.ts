@@ -1,4 +1,7 @@
-// --- Interrail pass pricing: live from interrail.com, with a hardcoded offline fallback ---
+// Pass prices: live from interrail.com, with a fixed table as a fallback.
+import { fetchJson } from "./http.js";
+import { USER_AGENT } from "./version.js";
+
 export interface PricingTable {
   [passType: string]: { adult: number; youth: number; senior: number };
 }
@@ -38,19 +41,18 @@ export function getAgeCategory(age: number): AgeCategory {
 const CHILDREN_NOTE = "Children under 12 travel free with an adult pass holder.";
 const FALLBACK_SEASON = "2026 season pricing";
 
-// --- Live pricing from the interrail.com Global Pass page (same endpoint its frontend uses) ---
+// The address the Global Pass page on interrail.com loads its prices from.
 export const PRICING_SETTINGS_URL =
   "https://www.interrail.com/content/interrail/en/interrail-passes/global-pass/jcr:content/root/container/pass_innovator.settings";
-const TIMEOUT_MS = 30_000;
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24h — prices change a few times per year
 
 const DEFAULT_HEADERS = {
   Accept: "application/json",
-  "User-Agent": "interrail-mcp-server/2.1.0",
+  "User-Agent": USER_AGENT,
 };
 
-/** Maps the API's validity descriptions to the pass-type keys used by this server. */
-const DESCRIPTION_TO_PASS_TYPE: Record<string, string> = {
+/** How interrail.com words each pass, and the name this server uses for it. */
+const DESCRIPTION_TO_PASS_TYPE = {
   "4 days within 1 month": "4-days-1-month",
   "5 days within 1 month": "5-days-1-month",
   "7 days within 1 month": "7-days-1-month",
@@ -61,13 +63,16 @@ const DESCRIPTION_TO_PASS_TYPE: Record<string, string> = {
   "1 month": "1-month-continuous",
   "2 months": "2-months-continuous",
   "3 months": "3-months-continuous",
-};
+} as const;
 
-const PASS_TYPE_ORDER = Object.values(DESCRIPTION_TO_PASS_TYPE);
+export type PassType = (typeof DESCRIPTION_TO_PASS_TYPE)[keyof typeof DESCRIPTION_TO_PASS_TYPE];
+
+/** In the order they are listed. */
+export const PASS_TYPES = Object.values(DESCRIPTION_TO_PASS_TYPE) as [PassType, ...PassType[]];
 
 export interface PricingEntry {
   travelClass: string;
-  passType: string;
+  passType: PassType;
   age: AgeCategory;
   prices: Record<string, number>;
   promotional: boolean;
@@ -85,7 +90,7 @@ function parseVariant(raw: any): PricingEntry | null {
   if (age !== "adult" && age !== "youth" && age !== "senior") return null;
   const travelClass = raw?.class === 1 ? "1st" : raw?.class === 2 ? "2nd" : null;
   if (!travelClass) return null;
-  const passType = DESCRIPTION_TO_PASS_TYPE[raw?.validity?.validityDescription];
+  const passType = (DESCRIPTION_TO_PASS_TYPE as Record<string, PassType>)[raw?.validity?.validityDescription];
   if (!passType) return null;
   const rawPrices = raw?.price;
   if (!rawPrices || typeof rawPrices.EUR !== "number") return null;
@@ -109,7 +114,7 @@ export function parsePricingPayload(data: any): PricingEntry[] {
   if (byKey.size === 0) throw new Error("No usable pass variants in pricing data");
 
   const missingKeys = ["1st", "2nd"].flatMap((travelClass) =>
-    PASS_TYPE_ORDER.flatMap((passType) =>
+    PASS_TYPES.flatMap((passType) =>
       (["adult", "youth", "senior"] as AgeCategory[])
         .map((age) => `${travelClass}|${passType}|${age}`)
         .filter((key) => !byKey.has(key))
@@ -133,24 +138,13 @@ async function fetchLivePricing(): Promise<{ entries: PricingEntry[]; fetchedAt:
   if (pricingCache && pricingCache.expires > Date.now()) {
     return pricingCache;
   }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    const res = await fetch(PRICING_SETTINGS_URL, {
-      headers: DEFAULT_HEADERS,
-      signal: controller.signal,
-    });
-    if (!res.ok) throw new Error(`Interrail pricing endpoint returned ${res.status}`);
-    const entries = parsePricingPayload(await res.json());
-    pricingCache = {
-      entries,
-      fetchedAt: new Date().toISOString(),
-      expires: Date.now() + CACHE_TTL_MS,
-    };
-    return pricingCache;
-  } finally {
-    clearTimeout(timer);
-  }
+  const data = await fetchJson("The Interrail price list", PRICING_SETTINGS_URL, DEFAULT_HEADERS);
+  pricingCache = {
+    entries: parsePricingPayload(data),
+    fetchedAt: new Date().toISOString(),
+    expires: Date.now() + CACHE_TTL_MS,
+  };
+  return pricingCache;
 }
 
 function fallbackEntries(): PricingEntry[] {
@@ -158,7 +152,7 @@ function fallbackEntries(): PricingEntry[] {
     Object.entries(table).flatMap(([passType, prices]) =>
       (Object.entries(prices) as [AgeCategory, number][]).map(([age, price]) => ({
         travelClass,
-        passType,
+        passType: passType as PassType,
         age,
         prices: { EUR: price },
         promotional: false,
@@ -223,7 +217,7 @@ export async function getPassPricing(
   const relevant = entries
     .filter((e) => e.travelClass === travelClass && e.age === category)
     .sort(
-      (a, b) => PASS_TYPE_ORDER.indexOf(a.passType) - PASS_TYPE_ORDER.indexOf(b.passType)
+      (a, b) => PASS_TYPES.indexOf(a.passType) - PASS_TYPES.indexOf(b.passType)
     );
 
   const toPassPrice = (e: PricingEntry): PassPrice => ({

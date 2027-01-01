@@ -1,7 +1,7 @@
 {
   "name": "@flo-thereal/interrail-mcp-server",
-  "version": "2.1.0",
-  "description": "MCP server for Interrail/Eurail timetable search, pass pricing, and reservation checks",
+  "version": "3.0.0",
+  "description": "Lets AI assistants look up trains across Europe and check what an Interrail pass covers",
   "type": "module",
   "license": "MIT",
   "author": "flo-thereal",
@@ -36,7 +36,8 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.29.0"
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",
