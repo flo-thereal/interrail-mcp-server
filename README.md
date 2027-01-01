@@ -5,6 +5,8 @@
 
 Lets AI assistants look up trains across Europe and check whether an Interrail pass is valid on them.
 
+![Zürich to Milan: the train at 09:05 needs no reservation, the one at 09:33 costs 17 euros extra](docs/demo.gif)
+
 I built it to plan my own Interrail trip. It uses the timetable of [interrail.com](https://www.interrail.com/en/plan-your-trip/interrail-timetable), but it isn't an official product.
 
 ## Install
